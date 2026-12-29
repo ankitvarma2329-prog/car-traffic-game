@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mini Driver Academy: Traffic Town</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23BAE6FD'/%3E%3Crect x='10' y='26' width='44' height='22' rx='8' fill='%23EF4444'/%3E%3Cpath d='M18 26 L24 14 H40 L46 26 Z' fill='%23DC2626'/%3E%3Crect x='24' y='17' width='7' height='8' rx='2' fill='%23E0F2FE'/%3E%3Crect x='33' y='17' width='7' height='8' rx='2' fill='%23E0F2FE'/%3E%3Ccircle cx='20' cy='48' r='7' fill='%231E293B'/%3E%3Ccircle cx='20' cy='48' r='3' fill='%23CBD5E1'/%3E%3Ccircle cx='44' cy='48' r='7' fill='%231E293B'/%3E%3Ccircle cx='44' cy='48' r='3' fill='%23CBD5E1'/%3E%3Ccircle cx='50' cy='34' r='3' fill='%23FDE047'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD (shown during gameplay) -->
+    <header id="hud" class="hud hidden" aria-label="Game controls and status">
+      <!-- Top-left: Stars + Vehicle Button -->
+      <div class="hud-group hud-left">
+        <div class="hud-pill star-pill" title="Good Driver Stars">
+          <span class="star-icon" aria-hidden="true">⭐</span>
+          <span id="starCount">0</span>
+        </div>
+        <button id="vehicleBtn" class="hud-pill hud-btn vehicle-pill" type="button" title="Choose your toy car" aria-label="Choose your toy car">
+          <span id="hudVehicleIcon" class="vehicle-emoji" aria-hidden="true">🚗</span>
+          <span id="hudVehicleLabel" class="hud-label-sm">Mini</span>
+        </button>
+      </div>
+
+      <!-- Top-center: Visual Rule Helper -->
+      <div id="ruleHelper" class="rule-helper rule-go" role="status" aria-live="polite">
+        <span id="ruleIcon" class="rule-icon" aria-hidden="true">🟢</span>
+        <span id="ruleText" class="rule-text">Green means Go!</span>
+      </div>
+
+      <!-- Top-right: Sound, Level, Restart -->
+      <div class="hud-group hud-right">
+        <button id="soundBtn" class="hud-circle-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="levelBtn" class="hud-circle-btn" type="button" title="Choose Route" aria-label="Choose Route">🗺️</button>
+        <button id="restartBtn" class="hud-circle-btn" type="button" title="Restart Route" aria-label="Restart Route">🔄</button>
+      </div>
+    </header>
+
+    <!-- Friendly Traffic Cone Tip Toast -->
+    <div id="coneTip" class="cone-tip hidden" role="alert" aria-live="assertive">
+      <div class="cone-char" aria-hidden="true">
+        <svg viewBox="0 0 64 72" width="54" height="60">
+          <ellipse cx="32" cy="65" rx="22" ry="6" fill="rgba(15,23,42,0.18)"/>
+          <path d="M10 62 L54 62 L49 54 L15 54 Z" fill="#EA580C"/>
+          <path d="M16 55 L48 55 L36 10 Q32 4 28 10 Z" fill="#F97316"/>
+          <polygon points="21,40 43,40 40,30 24,30" fill="#FFFFFF"/>
+          <polygon points="25,25 39,25 37,18 27,18" fill="#FFFFFF"/>
+          <circle cx="27" cy="45" r="2.8" fill="#1E293B"/>
+          <circle cx="37" cy="45" r="2.8" fill="#1E293B"/>
+          <circle cx="26.2" cy="44.2" r="1" fill="#FFFFFF"/>
+          <circle cx="36.2" cy="44.2" r="1" fill="#FFFFFF"/>
+          <path d="M27 50 Q32 53 37 50" stroke="#1E293B" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="cone-bubble">
+        <div id="coneTitle" class="cone-title">Oops! Stop on Red!</div>
+        <div id="coneSub" class="cone-sub">Wait for Green to drive safely.</div>
+      </div>
+    </div>
+
+    <!-- Subtle desktop controls hint -->
+    <div id="keyHint" class="key-hint hidden" aria-hidden="true">
+      <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>WASD</kbd> Drive</span>
+      <span><kbd>Space</kbd> Stop</span>
+      <span><kbd>H</kbd> Horn</span>
+    </div>
+
+    <!-- Mobile Touch Controls (auto-shown on touchscreens during gameplay) -->
+    <div id="touchControls" class="touch-controls hidden" aria-label="Touch driving controls">
+      <div class="touch-pad touch-left">
+        <button id="btnLeft" class="touch-btn steer-btn" type="button" aria-label="Turn Left">◀</button>
+        <button id="btnRight" class="touch-btn steer-btn" type="button" aria-label="Turn Right">▶</button>
+      </div>
+      <div class="touch-pad touch-right">
+        <button id="btnHorn" class="touch-btn horn-btn" type="button" aria-label="Honk Horn">📯</button>
+        <button id="btnBrake" class="touch-btn brake-btn" type="button" aria-label="Brake and Stop">STOP</button>
+        <button id="btnGo" class="touch-btn go-btn" type="button" aria-label="Drive Forward">GO</button>
+      </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <section id="startScreen" class="overlay start-screen" aria-label="Welcome to Mini Driver Academy">
+      <div class="start-card">
+        <div class="brand-badge">🚦 Toy-Town Driving School</div>
+        <h1 class="game-title">Mini Driver Academy<span class="title-sub">Traffic Town</span></h1>
+        <p class="start-tagline">Stop on Red, wave at friends on zebra crossings, and park like a star!</p>
+        <button id="startBtn" class="start-btn" type="button">
+          <span aria-hidden="true">🚗</span> START DRIVING
+        </button>
+        <div class="start-meta">
+          <span class="meta-chip">⭐ <b id="startStarCount">0</b> Stars</span>
+          <span class="meta-chip">🏅 No crashes!</span>
+          <span class="meta-chip">🔊 Friendly sounds</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Complete Celebration Modal -->
+    <section id="winModal" class="overlay modal hidden" aria-label="Level complete celebration">
+      <div class="modal-card win-card">
+        <div class="badge-glow" aria-hidden="true">🏆</div>
+        <h2 class="modal-title">Super Driver Badge!</h2>
+        <p id="winSub" class="modal-sub">Amazing safe parking in Sunny Lane!</p>
+        <div class="win-stats">
+          <div class="win-stat">
+            <span class="stat-emoji">⭐</span>
+            <span class="stat-val" id="winLevelStars">+3</span>
+            <span class="stat-lbl">Stars Earned</span>
+          </div>
+          <div class="win-stat">
+            <span class="stat-emoji">🛑</span>
+            <span class="stat-val" id="winRedStops">0</span>
+            <span class="stat-lbl">Red Light Stops</span>
+          </div>
+          <div class="win-stat">
+            <span class="stat-emoji">🚸</span>
+            <span class="stat-val" id="winCrossings">0</span>
+            <span class="stat-lbl">Happy Crossings</span>
+          </div>
+        </div>
+        <div id="unlockBanner" class="unlock-banner hidden">
+          🎉 New Vehicle Unlocked: <strong id="unlockName">Yellow School Bus</strong>!
+        </div>
+        <div class="modal-actions">
+          <button id="replayBtn" class="btn-secondary" type="button">Drive Again</button>
+          <button id="nextLevelBtn" class="btn-primary" type="button">Next Route ➜</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Selector Modal -->
+    <section id="levelModal" class="overlay modal hidden" aria-label="Choose a driving route">
+      <div class="modal-card">
+        <button id="closeLevelBtn" class="modal-close" type="button" aria-label="Close">✕</button>
+        <h2 class="modal-title">🗺️ Choose a Route</h2>
+        <p class="modal-sub">Pick a toy-town neighborhood to practice driving!</p>
+        <div id="levelList" class="level-list"></div>
+      </div>
+    </section>
+
+    <!-- Vehicle Selector Modal -->
+    <section id="vehicleModal" class="overlay modal hidden" aria-label="Choose your toy vehicle">
+      <div class="modal-card">
+        <button id="closeVehicleBtn" class="modal-close" type="button" aria-label="Close">✕</button>
+        <h2 class="modal-title">🚗 Toy Garage</h2>
+        <p class="modal-sub">Collect Good Driver Stars to unlock every toy vehicle!</p>
+        <div id="vehicleList" class="vehicle-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
